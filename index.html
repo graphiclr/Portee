@@ -548,7 +548,7 @@ function voice(){const tOpt=C.tracks.map((t,i)=>`<option value="${i}" ${i===st.t
   b.querySelector('#vRec').onclick=async()=>{if(rec.mr){stopRec();return}
    if(!navigator.mediaDevices||!window.MediaRecorder){b.querySelector('#vSt').textContent='Le micro n’est pas disponible ici. Utilise « Importer un enregistrement ».';return}
    try{ac();rec.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
-   catch(e){b.querySelector('#vSt').textContent='Le micro n’est pas autorisé dans cette version. Enregistre-toi avec Dictaphone puis « Importer » : le résultat est le même.';return}
+   catch(e){b.querySelector('#vSt').textContent=(e&&e.name==='NotAllowedError'?'Accès au micro refusé. ':'Micro indisponible ici. ')+'Ouvre Portée dans Safari ou depuis son icône sur l’écran d’accueil (pas depuis un lien dans une autre app), puis autorise le micro. Sinon, « Importer un enregistrement » marche partout.';return}
    const ch=[];rec.mr=new MediaRecorder(rec.stream);rec.mr.ondataavailable=e=>e.data.size&&ch.push(e.data);
    const spb=60/C.tempo*(4/C.ts[1]);let t0s;
    rec.mr.onstart=()=>{t0s=ctx.currentTime;const st0=t0s+.4;for(let k=0;k<C.ts[0];k++)click(st0+k*spb,k===0);rec.beat0=st0+C.ts[0]*spb;rec.tRefL=rec.beat0-t0s;

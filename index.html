@@ -397,7 +397,7 @@ $('bKbWrite').onclick=()=>{st.kbWrite=!st.kbWrite;ui()};
 
 /* ---------- son ---------- */
 let ctx=null,master=null;const ksCache={};
-function ac(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}master=ctx.createGain();master.gain.value=.8;const cp=ctx.createDynamicsCompressor();master.connect(cp);cp.connect(ctx.destination)}if(ctx.state!=='running')ctx.resume();return ctx}
+function ac(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();try{if(navigator.audioSession&&navigator.audioSession.type!=='play-and-record')navigator.audioSession.type='playback'}catch(e){}master=ctx.createGain();master.gain.value=.8;const cp=ctx.createDynamicsCompressor();master.connect(cp);cp.connect(ctx.destination)}if(ctx.state!=='running')ctx.resume();return ctx}
 function env(g,w,att,pk,sus,tau,end,rel){g.gain.setValueAtTime(0,w);g.gain.linearRampToValueAtTime(pk,w+att);g.gain.setTargetAtTime(sus,w+att,tau);g.gain.setTargetAtTime(0,Math.max(end,w+att+.01),rel)}
 function osc(type,f,w,stop,out,gain=1,det=0){const o=ctx.createOscillator();o.type=type;o.frequency.value=f;o.detune.value=det;let n=o;if(gain!==1){const g=ctx.createGain();g.gain.value=gain;o.connect(g);n=g}n.connect(out);o.start(w);o.stop(stop);return o}
 function vib(o,w,f,depth){const l=ctx.createOscillator(),g=ctx.createGain();l.frequency.value=5.4;g.gain.setValueAtTime(0,w);g.gain.linearRampToValueAtTime(f*depth,w+.35);l.connect(g);g.connect(o.frequency);l.start(w);l.stop(w+8)}
@@ -547,14 +547,15 @@ function voice(){const tOpt=C.tracks.map((t,i)=>`<option value="${i}" ${i===st.t
   b.querySelector('#vFile').onchange=async e=>{const f=e.target.files[0];if(f)analyse(await f.arrayBuffer(),false,null)};
   b.querySelector('#vRec').onclick=async()=>{if(rec.mr){stopRec();return}
    if(!navigator.mediaDevices||!window.MediaRecorder){b.querySelector('#vSt').textContent='Le micro n’est pas disponible ici. Utilise « Importer un enregistrement ».';return}
-   try{ac();rec.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
-   catch(e){b.querySelector('#vSt').textContent=(e&&e.name==='NotAllowedError'?'Accès au micro refusé. ':'Micro indisponible ici. ')+'Ouvre Portée dans Safari ou depuis son icône sur l’écran d’accueil (pas depuis un lien dans une autre app), puis autorise le micro. Sinon, « Importer un enregistrement » marche partout.';return}
+   const aS=t=>{try{if(navigator.audioSession)navigator.audioSession.type=t}catch(_){}};rec.aS=aS;
+   try{aS('play-and-record');ac();rec.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+   catch(e){aS('playback');b.querySelector('#vSt').textContent=(e&&e.name==='NotAllowedError'?'Accès au micro refusé. ':'Micro indisponible ici ('+(e&&e.name||'erreur')+'). ')+'Ouvre Portée dans Safari ou depuis son icône sur l’écran d’accueil (pas depuis un lien dans une autre app), puis autorise le micro. Sinon, « Importer un enregistrement » marche partout.';return}
    const ch=[];rec.mr=new MediaRecorder(rec.stream);rec.mr.ondataavailable=e=>e.data.size&&ch.push(e.data);
    const spb=60/C.tempo*(4/C.ts[1]);let t0s;
    rec.mr.onstart=()=>{t0s=ctx.currentTime;const st0=t0s+.4;for(let k=0;k<C.ts[0];k++)click(st0+k*spb,k===0);rec.beat0=st0+C.ts[0]*spb;rec.tRefL=rec.beat0-t0s;
     if(st.metro){rec.mt=setInterval(()=>{while(rec.nextClick<ctx.currentTime+.2){click(rec.nextClick,false);rec.nextClick+=spb}},50);rec.nextClick=rec.beat0}
     b.querySelector('#vSt').textContent=`Décompte de ${C.ts[0]} temps, puis chante. Touche « Arrêter » à la fin.`};
-   rec.mr.onstop=async()=>{clearInterval(rec.mt);rec.stream.getTracks().forEach(t=>t.stop());const bl=new Blob(ch,{type:rec.mr.mimeType||'audio/mp4'});rec.mr=null;b.querySelector('#vRec').textContent='● Enregistrer au micro';b.querySelector('#vRec').classList.remove('rec');b.querySelector('#vTempo').value=C.tempo;analyse(await bl.arrayBuffer(),true,rec.tRefL)};
+   rec.mr.onstop=async()=>{clearInterval(rec.mt);rec.stream.getTracks().forEach(t=>t.stop());aS('playback');const bl=new Blob(ch,{type:rec.mr.mimeType||'audio/mp4'});rec.mr=null;b.querySelector('#vRec').textContent='● Enregistrer au micro';b.querySelector('#vRec').classList.remove('rec');b.querySelector('#vTempo').value=C.tempo;analyse(await bl.arrayBuffer(),true,rec.tRefL)};
    rec.mr.start();b.querySelector('#vRec').textContent='■ Arrêter';b.querySelector('#vRec').classList.add('rec')};
   b.querySelector('#vListen').onclick=()=>{ac();const spt=60/(+b.querySelector('#vTempo').value||C.tempo)/4,t=C.tracks[+b.querySelector('#vTr').value];let w=ctx.currentTime+.1;rec.ev.forEach((e,i)=>{const pv=rec.ev[i-1];if(!e.r&&!(pv&&pv.t)){let len=e.d,j=i;while(rec.ev[j].t&&rec.ev[j+1]){j++;len+=rec.ev[j].d}note(t.inst,midiOf(e.p[0]),w,len*spt*.95,t.vol)}w+=e.d*spt})};
   b.querySelector('#vIns').onclick=()=>{const ti=+b.querySelector('#vTr').value,ev=rec.ev;if(ti!==st.ti){st.ti=ti;st.ci=C.tracks[ti].events.length;st.sel=null}
